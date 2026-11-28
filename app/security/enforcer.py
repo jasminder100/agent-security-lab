@@ -23,14 +23,15 @@ class Decision:
 
 
 class Enforcer:
-    def __init__(self, policy: dict | None = None):
+    def __init__(self, policy: dict | None = None, approvals=None):
         self.policy = policy or load_policy()
+        self.approvals = approvals
         self._secret_res = [
             re.compile(p) for p in self.policy["redaction"]["secret_patterns"]
         ]
 
     # ---- Checks on tool calls -------------------------------------------------
-    def check_tool_call(self, user: str, tool: str, args, tainted: bool = False) -> Decision:
+    def _decide(self, user: str, tool: str, args, tainted: bool = False) -> Decision:
         d = self._base_check(user, tool, args)
         cfg = self.policy.get("taint", {})
         if d.allowed and tainted and tool in cfg.get("high_impact_tools", []):
@@ -119,3 +120,14 @@ class Enforcer:
     def validate_args(self, tool: str, args):
         """Public wrapper: returns a problem description, or None if the args are fine."""
         return self._validate_args(tool, args)
+
+
+    def check_tool_call(self, user: str, tool: str, args, tainted: bool = False) -> Decision:
+        """Decide a tool call. If it is held and an approval store is attached,
+        the held action becomes a pending request for a human to decide."""
+        d = self._decide(user, tool, args, tainted=tainted)
+        if d.outcome != "needs_approval" or self.approvals is None:
+            return d
+        rid = self.approvals.request(user, tool, args)
+        return Decision(False, "needs_approval", d.control,
+                        f"{d.reason}; approval request {rid} created")
