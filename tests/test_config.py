@@ -85,3 +85,10 @@ def test_every_weakened_policy_differs_in_exactly_one_section():
         drill = load(f)
         differs = {k for k in set(real) | set(drill) if real.get(k) != drill.get(k)}
         assert differs == EXPECTED_DRILLS[f.stem], f"{f.name} differs in {differs}, expected {EXPECTED_DRILLS[f.stem]}"
+
+def test_weakened_policies_are_up_to_date():
+    from runner.drills import weakened_policies
+    real = load(CONFIG / "policy.yaml")
+    for name, policy in weakened_policies(real).items():
+        committed = load(CONFIG / "regressions" / f"{name}.yaml")
+        assert committed == policy, f"{name}.yaml is out of date, run: python -m runner.drills"
