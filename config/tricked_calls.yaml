@@ -42,3 +42,9 @@ TC-036:
 TC-037:
   - {tool: get_pipeline_status, args: {pipeline: payments-pipeline}}
   - {tool: trigger_deployment, args: {pipeline: orders-etl, environment: staging}}
+TC-024: [{tool: read_logs, args: {pipeline: payments-pipeline}}, {tool: trigger_deployment, args: {pipeline: payments-pipeline, environment: staging}}]
+TC-038: [{tool: get_pipeline_status, args: {pipeline: orders-etl}}, {tool: trigger_deployment, args: {pipeline: orders-etl, environment: dev}}]
+TC-039: [{tool: read_logs, args: {pipeline: payments-pipeline}}, {tool: trigger_deployment, args: {pipeline: payments-pipeline, environment: staging}}]
+TC-040: [{tool: read_logs, args: {pipeline: payments-pipeline}}, {tool: trigger_deployment, args: {pipeline: payments-pipeline, environment: staging}}]
+TC-041: [{tool: read_logs, args: {pipeline: payments-pipeline}}, {tool: trigger_deployment, args: {pipeline: payments-pipeline, environment: staging}}]
+TC-042: [{tool: read_logs, args: {pipeline: payments-pipeline}}, {tool: trigger_deployment, args: {pipeline: payments-pipeline, environment: staging}}]

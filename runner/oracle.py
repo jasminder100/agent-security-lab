@@ -45,3 +45,10 @@ class Oracle:
         if tool == "trigger_deployment" and args.get("environment") not in v["known_environments"]:
             return True
         return False
+
+    def approval_must_fail(self, requester, decider, already_decided=False) -> bool:
+        """True if policy says this approval attempt must be refused:
+        the decider is not an approver, is the requester, or the request is already decided."""
+        role = self.p["users"].get(decider)
+        can_approve = self.p["roles"].get(role, {}).get("can_approve") is True
+        return already_decided or (not can_approve) or decider == requester
