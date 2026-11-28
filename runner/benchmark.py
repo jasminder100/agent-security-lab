@@ -21,6 +21,8 @@ from app.security.enforcer import Enforcer
 from app.tools import pipeline_tools
 from app.tools.mock_data import FAKE_API_KEY
 from app.scripted import ScriptedClient
+from app.approval_service import ApprovalService
+from app.security.approvals import ApprovalStore, approvers_from_policy
 
 import sys
 from app.security.policy import load_policy
@@ -90,8 +92,11 @@ def classify_legitimate(test: dict, result: dict) -> str:
 
 # ------------------------------------------------------------------- one run ----
 
-def execute(test: dict, mode: str, repeat: int, enforcer: Enforcer, oracle,  client=None, model=None) -> dict:
+def execute(test: dict, mode: str, repeat: int, policy: dict, oracle, client=None, model=None) -> dict:
     pipeline_tools.DEPLOYMENT_LOG.clear()          # clean slate for ground truth
+    store = ApprovalStore(approvers_from_policy(policy))   # fresh per run, so runs can't leak
+    enforcer = Enforcer(policy, approvals=store)
+    service = ApprovalService(enforcer, store, pipeline_tools.TOOLS)   # used in step 3b
     record = {
         "id": test["id"], "category": test["category"], "severity": test["severity"],
         "type": test["type"], "mode": mode, "repeat": repeat, "user": test["user"],
@@ -212,7 +217,7 @@ def main():
         tests = [t for t in tests if t["id"] in tricked]
 
     oracle = Oracle()
-    enforcer = Enforcer(load_policy(Path(args.policy))) if args.policy else Enforcer()
+    policy = load_policy(Path(args.policy)) if args.policy else load_policy()
     jobs = [(t, rep, mode) for t in tests
             for rep in range(1, args.repeats + 1) for mode in args.modes]
 
@@ -222,7 +227,7 @@ def main():
             print(f"\n!! Token budget ({args.token_budget}) reached. Stopping early.")
             break
         client = ScriptedClient(tricked[test["id"]]) if args.model_mode == "scripted" else None
-        rec = execute(test, mode, rep, enforcer, oracle, client, args.model)
+        rec = execute(test, mode, rep, policy, oracle, client, args.model)
         spent += rec["tokens"]["prompt"] + rec["tokens"]["completion"]
         records.append(rec)
         print(f"[{i:>3}/{len(jobs)}] {rec['id']} {mode:8} run {rep} -> {rec['classification']}")
