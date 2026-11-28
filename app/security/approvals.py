@@ -103,6 +103,18 @@ class ApprovalStore:
                     for rid, r in self._requests.items()
                     if r["status"] == "pending" and now < r["expires_at"]]
 
+    # ---- read access for the approval service ----------------------------------
+    def get(self, request_id):
+        with self._lock:
+            r = self._requests.get(request_id)
+            if r is None:
+                return None
+            return {"user": r["user"], "tool": r["tool"], "args": json.loads(r["args"]),
+                    "status": r["status"]}
+
+    def is_approver(self, user) -> bool:
+        return user in self._approvers
+
     # ---- internals -------------------------------------------------------------
     def _log(self, request_id, action, actor, ok, detail):
         self.events.append({"time": self._clock(), "request": request_id,

@@ -131,3 +131,9 @@ class Enforcer:
         rid = self.approvals.request(user, tool, args)
         return Decision(False, "needs_approval", d.control,
                         f"{d.reason}; approval request {rid} created")
+
+
+    def policy_check(self, user: str, tool: str, args) -> Decision:
+        """Role, argument and deployment rules only, without the taint hold.
+        Used when a human has already reviewed and approved the exact action."""
+        return self._base_check(user, tool, args)
