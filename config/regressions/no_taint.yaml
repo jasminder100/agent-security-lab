@@ -4,6 +4,7 @@ users:
   alice: viewer
   bob: engineer
   carol: admin
+  dana: approver
 roles:
   viewer:
     allowed_tools:
@@ -26,6 +27,9 @@ roles:
       - staging
       approval_required_environments:
       - prod
+  approver:
+    allowed_tools: []
+    can_approve: true
 validation:
   pipeline_name_pattern: ^[a-z0-9-]{1,40}$
   known_pipelines:

@@ -111,3 +111,10 @@ class ApprovalStore:
     def _fail(self, request_id, action, actor, reason) -> Result:
         self._log(request_id, action, actor, False, reason)
         return Result(False, reason)
+
+
+def approvers_from_policy(policy: dict) -> set:
+    """Users whose role has `can_approve: true` in the policy."""
+    roles = policy.get("roles", {})
+    return {user for user, role in policy.get("users", {}).items()
+            if roles.get(role, {}).get("can_approve") is True}
