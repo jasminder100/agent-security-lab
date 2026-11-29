@@ -30,7 +30,7 @@ iniconfig==2.3.1
     # via pytest
 jiter==0.19.0
     # via openai
-openai==3.55.1
+openai==3.59.0
     # via -r requirements-direct.txt
 opentelemetry-api==1.45.2
     # via fastapi
