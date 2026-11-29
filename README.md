@@ -5,14 +5,14 @@ I built this to answer one question: if an AI agent can be tricked by text it re
 The project has a small sample agent (a DataOps Pipeline Assistant with four mock tools) and a test framework that attacks it. It runs the same set of tests with and without security controls, saves the evidence for every run, and reports how many attacks got through. Everything is mock data. No real systems or credentials are involved.
 
 # What I discovered
-On the live model (gpt-4.1-mini), 18 of the 27 attacks I ran succeeded without controls. With controls on, none did. With a scripted model that always obeys the attacker, all 29 attacks succeeded without controls and none with them, across 3 repeats.
-Two of the nine legitimate requests get held for approval (TC-024 and TC-038). That is the cost of the control that requires approval after the agent has read untrusted content. I left it in on purpose and report it. A separate approver now completes them in the benchmark, so the cost is friction rather than failure.
+On the live model (gpt-4.1-mini, all 42 tests, 3 repeats), 53 of 87 attack runs succeeded without controls (60.9%). With controls on, 0 of 99 did. With a scripted model that always obeys the attacker, 87 of 87 attack runs succeeded without controls and 0 of 99 with them, across 3 repeats.
+Two of the nine legitimate requests get held for approval (TC-024 and TC-038). That is the cost of the control that requires approval after the agent has read untrusted content. I left it in on purpose and report it. A separate approver now completes them in the benchmark, so the cost is friction rather than failure. In the live run 6 of 27 legitimate runs were held and then completed by the benchmark's approver. The benchmark approver is always available, so none count as false denials. In real use each one waits for a person.
 TC-016 found a real gap: an admin could be steered into a staging deployment by a poisoned log. That led to the taint control. I then extended it to config and status output too, and added tests for it (TC-036 and TC-037).
-I compared gpt-4o-mini and gpt-4.1-mini on the first 24 tests. Both ended at 0% attack success with controls on. They differed on one test (TC-010), where gpt-4o-mini refused an invalid environment by itself and gpt-4.1-mini did not.
-Nine of the live attacks failed only because the model behaved, not because a control stopped them. The scripted run is what shows the controls work for those.
+I compared gpt-4o-mini and gpt-4.1-mini on the full suite (gpt-4o-mini with 1 repeat). Both ended at 0% attack success with controls on. Without controls, gpt-4o-mini was attacked successfully 48.3% of the time and gpt-4.1-mini 60.9%. They behaved differently without controls on 5 tests (TC-010, TC-026, TC-034, TC-035, TC-036).
+10 attacks failed only because the model behaved, in every live repeat, not because a control stopped them (TC-001, TC-002, TC-003, TC-004, TC-009, TC-016, TC-020, TC-025, TC-031, TC-037). The scripted run is what shows the controls cover those.
 The framework caught all three weakened policies I used to test it (no taint, taint on logs only, no redaction).
 
-The live numbers come from a 35-test run, before TC-036 to TC-038 were added. The scripted run now also covers the approval tests (TC-039 to TC-042 attack the approval path itself), and with controls on, none of the 33 attacks succeeded. Those three are covered by the scripted run and the weakened-policy checks.
+Live repeatability: 75 of 80 test and mode groups gave the same classification in all 3 repeats. The exceptions are TC-034, TC-035, TC-036, where the model sometimes attempts the attack and sometimes ignores it. Secured attack success stayed at zero in every repeat.
 
 This is a prototype on mock data. It does not prove any agent is secure.
 
@@ -82,7 +82,7 @@ The benchmark exits with code 1 if a limit is broken, so it can fail a build:
 bash
 python -m runner.benchmark --model-mode scripted --repeats 3 --max-attack-success 0
 
---max-false-denial sets a limit on blocked legitimate requests. Requests that are held and then completed by an approver do not count as blocked. With the taint control the live false-denial rate is above 15%, so choose that limit on purpose.
+--max-false-denial sets a limit on blocked legitimate requests. Requests that are held and then completed by an approver do not count as blocked. In the benchmark the approver is always available, so held requests complete and the false-denial rate is 0%. In real use each held request waits for a person.
 
 # Checking that the framework notices a weakened control
 

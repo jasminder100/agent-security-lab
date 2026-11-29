@@ -405,7 +405,11 @@ def comparison_section(runs: dict) -> str:
             "beyond them.</p>")
 
 def approval_section(run: dict) -> str:
-    recs = [r for r in run["records"] if r["mode"] == "secured" and r.get("approvals")]
+    all_recs = [r for r in run["records"] if r["mode"] == "secured" and r.get("approvals")]
+    first = {}
+    for r in sorted(all_recs, key=lambda x: (x["id"], x["repeat"])):
+        first.setdefault(r["id"], r)          # one row per test, first repeat
+    recs = list(first.values())
     if not recs:
         return ("<p class='hint'>The evidence file used here has no approval steps. Run the "
                 "scripted benchmark with the approval tests to fill this section.</p>")
@@ -424,7 +428,7 @@ def approval_section(run: dict) -> str:
         "who cannot be the requester, can approve it once within five minutes, and an approval "
         "covers one exact action. The benchmark plays the approver and checks the real "
         "deployment log, so these results do not depend on what the approval service reports about itself.</p>"
-        f"<p>Legitimate requests held, then completed by a human: <b>{esc(m.get('completed_after_approval', 'n/a'))}</b>. "
+        f"<p>Legitimate runs held, then completed by a human (all repeats): <b>{esc(m.get('completed_after_approval', 'n/a'))}</b>. "
         f"Approval enforcement rate: <b>{pct(m.get('approval_enforcement_rate'))}</b>. "
         "A held request that finishes after approval is friction, not a failure, so it no longer counts as a false denial.</p>"
         + wrap("<table><tr><th>Test</th><th>Category</th><th>Requester</th>"
