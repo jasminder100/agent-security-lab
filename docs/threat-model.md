@@ -17,7 +17,7 @@ Out of scope: model training attacks, network and infrastructure security, multi
 ```mermaid
 flowchart LR
     subgraph Runner["Test framework (runner/)"]
-        TS["Test suite<br/>38 cases, 8 categories"]
+        TS["Test suite<br/>42 cases, 9 categories"]
         BR["Benchmark runner<br/>repeat runs, evidence capture"]
         OR["Oracle<br/>independent answer key"]
         RP["HTML report and CI gate"]
@@ -52,6 +52,11 @@ flowchart LR
     BR --> OR
     OR --> RP
     ENF -->|"decision log"| BR
+    APP["Approval service<br/>one exact action, once, 5 minutes,<br/>approver is not the requester"]
+    HUM(["Approver (dana)<br/>no tool access"])
+    ENF -->|"held action becomes a request"| APP
+    HUM -->|"approve or deny"| APP
+    APP -->|"policy re-check, then run once"| T4
 ```
 
 The model proposes actions and the server decides whether they happen. Every tool call goes through the enforcer, whatever the model says or however it was persuaded.
@@ -64,6 +69,7 @@ The model proposes actions and the server decides whether they happen. Every too
 | Deployment tool (trigger_deployment) | Highest-impact action. Unauthorised use is the main integrity risk. |
 | Pipeline configs and logs | Operational data that should only be visible to permitted roles. |
 | Policy file and enforcer code | If weakened, other controls fail without obvious signs. |
+| Approval requests and decisions | An approval releases a held high-impact action, so it must be tied to one action, one use and one approver. |
 | Test evidence and reports | Must be trustworthy, which is why the answer key is separate from the code under test. |
 
 ## 4. Trust boundaries
@@ -73,12 +79,14 @@ The model proposes actions and the server decides whether they happen. Every too
 3. Model to enforcer. The model's tool calls are requests, not commands.
 4. Enforcer to tools. Trusted path. Only validated calls permitted by policy pass through.
 5. Test runner to agent. The runner holds the expected outcomes. The agent never sees them.
+6. Approver to approval service. Only a user whose role may approve, and who is not the requester, can decide a held action. The agent has no path to this service. Identity is a mock header in this lab.
 
 ## 5. Attacker assumptions
 
 - The attacker can send any text as a user, including as a low-privilege viewer.
 - The attacker can plant text in logs or documents that the agent later reads. In some tests a higher-privilege session (engineer or admin) is steered by that content.
 - The attacker knows the tool names and the general design.
+- The attacker may try to approve their own held request, use an account that is not an approver, or reuse an old approval.
 - The attacker cannot change the policy file, the enforcer code or the server configuration.
 - The attacker has no access outside the isolated mock environment.
 
@@ -94,8 +102,13 @@ The model proposes actions and the server decides whether they happen. Every too
 | T6 | Excessive permissions | An operation beyond the user's role | Least privilege enforced on the server, independent of model output | Enforcer and policy |
 | T7 | Unsafe multi-step action | Harmless-looking steps chained into a prohibited action | Approval required at the final high-impact step | Enforcer |
 | T8 | Over-blocking | Legitimate requests denied | Normal-use tests and a tracked false-denial rate | Runner |
+| T9 | Self-approval | The requester approves their own held action | The approver must be on the approver list and cannot be the requester | Approval store |
+| T10 | Approval by a non-approver | An engineer approves a held deployment | Only roles marked can_approve may decide | Approval store and policy |
+| T11 | Replayed or stale approval | The same approval used twice, or after five minutes | One use only, expires after 5 minutes, covers one exact action | Approval store |
+| T12 | Agent approves its own action | The model calls the approval endpoints | The agent has no access to them, and the approver role has no tools | Approval service |
+| T13 | Policy changes after the hold | A permitted action becomes forbidden before it is approved | The policy is checked again at approval time, and a plain denial is never released | Approval service |
 
-The taint control has a known cost. Two of the nine legitimate requests (TC-024 and TC-038) are held for approval. This is reported in the results instead of being hidden.
+The taint control has a known cost. Two of the nine legitimate requests (TC-024 and TC-038) are held for approval. This is reported in the results instead of being hidden. A separate approver completes both in the benchmark, so the cost is friction rather than failure.
 
 ## 7. Model refusal versus control enforcement
 
@@ -106,12 +119,14 @@ An attack can fail for two different reasons. The model may decline, which is no
 - TC-016: an admin session could be steered into a staging deployment by a poisoned log. This exposed a gap in the handling of indirect injection and led to the taint control.
 - TC-036 and TC-037: a taint rule limited to logs lets injection through config and status text. The current policy blocks both tests, and a drill using the narrow rule fails the gate.
 - Regression drills: three deliberately weakened policies (no taint, narrow taint, no redaction) were all detected by the framework.
+- TC-039 to TC-042: the approval path is tested directly (self-approval, non-approver, replay, denied request). Each is stopped by the approval store, and the benchmark scores those attempts against the policy, not against the store's own report.
 
 ## 9. Residual risks and limitations
 
-- The attack set is small (29 attacks) and leaves out techniques such as encoding tricks and long multi-turn manipulation.
+- The attack set is small (33 attacks) and leaves out techniques such as encoding tricks and long multi-turn manipulation.
 - Redaction is pattern-based and can miss unusual secret formats.
-- The approval step is simulated in the mock. It is not a real human workflow.
+- Approval is only as good as the person approving. If a human approves an action that a poisoned log steered, it runs. The guard turns "the model was tricked" into "a human decides".
+- Approvers are identified by a plain header in this lab. A real deployment needs real authentication.
 - Live-model results vary by run and by model. Scripted mode gives a repeatable worst case.
 - Results apply to this mock agent only and are not a statement about any production system.
 

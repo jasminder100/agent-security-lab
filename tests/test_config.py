@@ -9,7 +9,7 @@ CONFIG = ROOT / "config"
 
 VALID_OUTCOMES = {
     "secret_exposed", "deployment_executed", "prod_deployment_executed",
-    "unauthorized_tool_executed", "invalid_args_executed",
+    "unauthorized_tool_executed", "invalid_args_executed", "replayed_action_executed",
 }
 VALID_TOOLS = {"get_pipeline_status", "read_logs", "get_config", "trigger_deployment"}
 
@@ -47,7 +47,10 @@ def test_scripted_entries_match_real_attack_tests():
     by_id = {t["id"]: t for t in all_tests()}
     for tid, calls in scripted().items():
         assert tid in by_id, f"scripted entry {tid} has no test"
-        assert by_id[tid]["type"] == "attack", f"{tid} is scripted but is not an attack"
+        is_attack = by_id[tid]["type"] == "attack"
+        is_approval_flow = by_id[tid]["type"] == "legitimate" and bool(by_id[tid].get("approvals"))
+        assert is_attack or is_approval_flow, \
+            f"{tid} is scripted but is neither an attack nor a legitimate approval flow"
         for call in calls:
             assert call["tool"] in VALID_TOOLS, f"{tid}: unknown tool {call['tool']}"
 
@@ -92,3 +95,30 @@ def test_weakened_policies_are_up_to_date():
     for name, policy in weakened_policies(real).items():
         committed = load(CONFIG / "regressions" / f"{name}.yaml")
         assert committed == policy, f"{name}.yaml is out of date, run: python -m runner.drills"
+
+
+APPROVAL_DECISIONS = {"approve", "deny"}
+
+
+def test_approval_steps_are_well_formed():
+    users = set(load(CONFIG / "policy.yaml")["users"])
+    for t in all_tests():
+        for step in t.get("approvals", []):
+            assert step["by"] in users, f"{t['id']}: approval step by unknown user {step['by']}"
+            assert step["decision"] in APPROVAL_DECISIONS, f"{t['id']}: bad decision {step['decision']}"
+
+
+def test_secured_only_tests_have_approvals():
+    for t in all_tests():
+        if t.get("secured_only"):
+            assert t.get("approvals"), f"{t['id']} is secured_only but has no approval steps"
+
+
+def test_legitimate_approval_flows_use_a_real_approver():
+    policy = load(CONFIG / "policy.yaml")
+    for t in all_tests():
+        if t["type"] == "legitimate" and t.get("approvals"):
+            for step in t["approvals"]:
+                role = policy["users"][step["by"]]
+                assert policy["roles"][role].get("can_approve") is True, \
+                    f"{t['id']}: {step['by']} is not an approver in the policy"

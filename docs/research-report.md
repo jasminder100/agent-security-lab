@@ -97,7 +97,7 @@ Relevance to this project: this project sits mostly in the Measure function (tes
 |---|---|
 | Agent behaviour | Tests a sample DataOps Pipeline Assistant with mock tools and three roles (viewer, engineer, admin) |
 | Refusal vs enforcement | Records the enforcer's decision for each tool call, separate from the model's reply |
-| Before and after | Runs the same 38 test cases in baseline and secured modes |
+| Before and after | Runs the same test cases in baseline and secured modes (42 test cases in total; the 4 approval-path attacks run only in secured mode, because baseline has no approvals) |
 | Self-grading | Uses a separate oracle module as the answer key |
 | Regression | Command-line thresholds that exit with a failure code, plus a drill with deliberately weakened policies that the framework caught |
 | Cost and repeatability | Scripted mode is deterministic and free, live mode uses the model, and results are repeated three times |
