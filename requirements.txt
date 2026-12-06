@@ -20,7 +20,7 @@ h11==0.16.0
     #   uvicorn
 httpcore2==2.16.2
     # via httpx2
-httpx2==2.16.2
+httpx2==2.17.0
     # via openai
 idna==3.20
     # via
